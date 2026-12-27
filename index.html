@@ -1,0 +1,59 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MeaningSearch</title>
+<style>
+  body { font-family: sans-serif; max-width: 700px; margin: 40px auto; padding: 0 16px; background: #f4f1ff; }
+  input, select, button { padding: 10px; margin: 4px 0; font-size: 1rem; }
+  #q { width: 100%; box-sizing: border-box; }
+  .card { background: #fff; border-left: 5px solid #5b3fd6; border-radius: 6px; padding: 12px; margin: 12px 0; }
+</style>
+<h1>MeaningSearch</h1>
+<form id="form">
+  <input id="q" placeholder="What do you mean?" required>
+  <input id="site" placeholder="Site, e.g. arxiv.org">
+  <select id="category">
+    <option value="">Any category</option>
+    <option>research paper</option>
+    <option>news</option>
+  </select>
+  <input id="after" type="date">
+  <button>Search</button>
+</form>
+<p id="answer"></p>
+<div id="results"></div>
+<script>
+  const $ = id => document.getElementById(id);
+  $("form").onsubmit = async e => {
+    e.preventDefault();
+const query = new URLSearchParams();
+for (const id of ["q", "site", "category", "after"]) query.set(id, $(id).value.trim());
+$("answer").textContent = "Writing an answer...";
+fetch("/answer?" + query)
+  .then(res => res.ok ? res.json() : Promise.reject())
+  .then(data => $("answer").textContent = data.answer)
+  .catch(() => $("answer").textContent = "AI answer unavailable right now.");
+    const params = new URLSearchParams();
+    for (const id of ["q", "site", "category", "after"]) params.set(id, $(id).value.trim());
+    $("results").textContent = "Searching...";
+    try {
+      const res = await fetch("/search?" + params);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.detail);
+      $("results").textContent = data.length ? "" : "No results. Try removing a filter.";
+      for (const r of data) {
+        const card = document.createElement("div");
+        card.className = "card";
+        const link = document.createElement("a");
+        link.href = r.url;
+        link.textContent = r.title;
+        const info = document.createElement("p");
+        info.textContent = `${r.date} | ${r.site} | score ${r.score}`;
+        card.append(link, info);
+        $("results").append(card);
+      }
+    } catch (error) {
+      $("results").textContent = error.message || "Search failed.";
+    }
+  };
+</script>
